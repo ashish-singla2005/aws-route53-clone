@@ -1,0 +1,1012 @@
+
+@import "tailwindcss";
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #f2f3f3;
+  color: #16191f;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+button {
+  cursor: pointer;
+}
+
+.aws-layout {
+  min-height: 100vh;
+}
+
+.aws-header {
+  height: 64px;
+  background: #232f3e;
+  color: white;
+  display: flex;
+  align-items: center;
+  padding: 0 24px;
+  gap: 28px;
+}
+
+.aws-logo {
+  font-size: 21px;
+  font-weight: bold;
+  color: white;
+}
+
+.aws-header-info {
+  margin-left: auto;
+  display: flex;
+  gap: 24px;
+  font-size: 13px;
+}
+
+.aws-body {
+  display: flex;
+  min-height: calc(100vh - 64px);
+}
+
+.aws-sidebar {
+  width: 245px;
+  background: #ffffff;
+  border-right: 1px solid #d5dbdb;
+  padding: 20px 14px;
+  flex-shrink: 0;
+}
+
+.sidebar-title {
+  font-size: 14px;
+  font-weight: bold;
+  margin-bottom: 20px;
+}
+
+.sidebar-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 12px;
+  margin-bottom: 4px;
+  border-radius: 4px;
+  font-size: 14px;
+  color: #414d5c;
+  text-decoration: none;
+}
+
+.sidebar-item:hover {
+  background: #f2f3f3;
+}
+
+.sidebar-item.active {
+  background: #eaf3ff;
+  color: #0972d3;
+  font-weight: bold;
+}
+
+.aws-content {
+  flex: 1;
+  padding: 32px;
+  min-width: 0;
+}
+
+.breadcrumb {
+  font-size: 13px;
+  color: #545b64;
+  margin-bottom: 22px;
+}
+
+.page-title {
+  font-size: 28px;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+
+.page-description {
+  color: #545b64;
+  font-size: 14px;
+  margin-bottom: 28px;
+}
+
+.aws-card {
+  background: white;
+  border: 1px solid #d5dbdb;
+  border-radius: 8px;
+  padding: 24px;
+  margin-bottom: 24px;
+}
+
+.aws-button {
+  background: #0972d3;
+  color: white;
+  border: 1px solid #0972d3;
+  border-radius: 20px;
+  padding: 9px 20px;
+  font-weight: bold;
+  font-size: 13px;
+}
+
+.aws-button:hover {
+  background: #005ea8;
+}
+
+.aws-button.secondary {
+  background: white;
+  color: #16191f;
+  border-color: #879596;
+}
+
+.aws-input {
+  width: 100%;
+  border: 1px solid #879596;
+  border-radius: 4px;
+  padding: 10px 12px;
+  outline: none;
+  font-size: 14px;
+}
+
+.aws-input:focus {
+  border: 2px solid #0972d3;
+}
+
+.aws-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 20px;
+  font-size: 13px;
+}
+
+.aws-table th {
+  text-align: left;
+  padding: 15px 12px;
+  background: #f2f3f3;
+  border-bottom: 1px solid #d5dbdb;
+}
+
+.aws-table td {
+  padding: 16px 12px;
+  border-bottom: 1px solid #eaeded;
+}
+
+.aws-link {
+  color: #0972d3;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.aws-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 50;
+  padding: 20px;
+}
+
+.aws-modal {
+  background: white;
+  border-radius: 8px;
+  width: 100%;
+  max-width: 520px;
+  padding: 28px;
+}
+
+.aws-modal h2 {
+  font-size: 22px;
+  font-weight: bold;
+  margin-bottom: 20px;
+}
+
+.aws-field {
+  margin-bottom: 18px;
+}
+
+.aws-field label {
+  display: block;
+  font-size: 13px;
+  font-weight: bold;
+  margin-bottom: 8px;
+}
+
+.aws-mobile-menu {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .aws-sidebar {
+    display: none;
+  }
+
+  .aws-content {
+    padding: 18px;
+  }
+
+  .aws-header {
+    padding: 0 14px;
+  }
+
+  .aws-header-info {
+    display: none;
+  }
+
+  .aws-mobile-menu {
+    display: block;
+  }
+
+  .aws-table {
+    min-width: 650px;
+  }
+
+  .aws-card {
+    overflow-x: auto;
+    padding: 16px;
+  }
+}
+
+/* DNS Records Page */
+
+.dns-page {
+  padding: 32px 40px;
+  min-height: 100vh;
+}
+
+.dns-card {
+  background: #ffffff;
+  border: 1px solid #d5dbdb;
+  border-radius: 10px;
+  padding: 30px;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.04);
+}
+
+.dns-title {
+  font-size: 28px;
+  font-weight: 700;
+  color: #16191f;
+  margin-bottom: 8px;
+}
+
+.dns-subtitle {
+  color: #545b64;
+  margin-bottom: 24px;
+}
+
+.dns-create-button {
+  background: #0972d3;
+  color: white;
+  border: none;
+  border-radius: 25px;
+  padding: 12px 24px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-bottom: 20px;
+}
+
+.dns-create-button:hover {
+  background: #005ea8;
+}
+
+.dns-form {
+  background: #f9fafb;
+  border: 1px solid #d5dbdb;
+  border-radius: 8px;
+  padding: 24px;
+  margin: 20px 0;
+}
+
+.dns-form h2 {
+  margin-bottom: 20px;
+  font-size: 21px;
+}
+
+.dns-form label {
+  display: block;
+  font-weight: 600;
+  margin: 12px 0 6px;
+}
+
+.dns-form .aws-input {
+  width: 100%;
+  max-width: 550px;
+  margin-bottom: 10px;
+}
+
+.dns-toolbar {
+  display: flex;
+  gap: 14px;
+  margin: 20px 0;
+  flex-wrap: wrap;
+}
+
+.dns-search {
+  flex: 1;
+  min-width: 220px;
+}
+
+.dns-filter {
+  width: 180px;
+}
+
+.dns-table {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 16px;
+}
+
+.dns-table table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  background: white;
+}
+
+.dns-table th {
+  background: #f2f3f3;
+  color: #16191f;
+  font-weight: 700;
+  padding: 16px;
+  border-bottom: 1px solid #d5dbdb;
+  white-space: nowrap;
+}
+
+.dns-table td {
+  padding: 16px;
+  border-bottom: 1px solid #eaeded;
+  color: #16191f;
+}
+
+.dns-table tr:hover td {
+  background: #f9fafb;
+}
+
+.dns-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.dns-edit-button,
+.dns-delete-button {
+  padding: 7px 14px;
+  border-radius: 5px;
+  cursor: pointer;
+  font-weight: 600;
+  background: white;
+}
+
+.dns-edit-button {
+  color: #0972d3;
+  border: 1px solid #0972d3;
+}
+
+.dns-edit-button:hover {
+  background: #f0f7ff;
+}
+
+.dns-delete-button {
+  color: #d13212;
+  border: 1px solid #d13212;
+}
+
+.dns-delete-button:hover {
+  background: #fff4f2;
+}
+
+.dns-pagination {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid #eaeded;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.dns-count {
+  color: #545b64;
+  font-size: 14px;
+}
+
+.dns-pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.dns-page-btn {
+  padding: 8px 16px;
+  border: 1px solid #879596;
+  background: white;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.dns-page-btn:hover:not(:disabled) {
+  background: #f2f3f3;
+}
+
+.dns-page-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+  .dns-page {
+    padding: 16px;
+  }
+
+  .dns-card {
+    padding: 18px;
+  }
+
+  .dns-toolbar {
+    flex-direction: column;
+  }
+
+  .dns-filter {
+    width: 100%;
+  }
+
+  .dns-pagination {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+/* General improvements */
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  overflow-x: hidden;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+input,
+select,
+button {
+  font-family: inherit;
+}
+
+/* DNS page improvements */
+
+.dns-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.dns-header .dns-create-button {
+  margin-bottom: 0;
+}
+
+.dns-form-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 18px;
+  flex-wrap: wrap;
+}
+
+.dns-cancel-button {
+  background: white;
+  color: #16191f;
+  border: 1px solid #879596;
+  border-radius: 25px;
+  padding: 12px 24px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dns-cancel-button:hover {
+  background: #f2f3f3;
+}
+
+.dns-type-badge {
+  display: inline-block;
+  background: #eaf3ff;
+  color: #0972d3;
+  padding: 5px 10px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.dns-value {
+  max-width: 350px;
+  overflow-wrap: anywhere;
+}
+
+.dns-empty {
+  text-align: center;
+  padding: 45px 20px;
+  color: #545b64;
+}
+
+.dns-empty h3 {
+  color: #16191f;
+  margin-bottom: 10px;
+}
+
+@media (max-width: 768px) {
+  .dns-header {
+    flex-direction: column;
+  }
+
+  .dns-header .dns-create-button {
+    width: 100%;
+  }
+
+  .dns-form {
+    padding: 16px;
+  }
+
+  .dns-pagination-controls {
+    flex-wrap: wrap;
+  }
+}
+
+
+/* Dashboard Page */
+
+.dashboard-page {
+  min-width: 0;
+}
+
+.dashboard-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.dashboard-primary-button {
+  display: inline-block;
+  background: #0972d3;
+  color: white;
+  text-decoration: none;
+  padding: 11px 20px;
+  border-radius: 22px;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.dashboard-primary-button:hover {
+  background: #005ea8;
+}
+
+.dashboard-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+.dashboard-stat-card {
+  background: white;
+  border: 1px solid #d5dbdb;
+  border-radius: 8px;
+  padding: 22px;
+}
+
+.dashboard-stat-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #545b64;
+  font-size: 14px;
+}
+
+.dashboard-stat-icon {
+  font-size: 22px;
+  color: #0972d3;
+}
+
+.dashboard-stat-card h2 {
+  font-size: 30px;
+  margin: 18px 0 8px;
+  color: #16191f;
+}
+
+.dashboard-stat-card p {
+  font-size: 13px;
+  color: #687078;
+  margin: 0;
+}
+
+.dashboard-content-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.dashboard-recent-card,
+.dashboard-quick-card {
+  min-width: 0;
+}
+
+.dashboard-section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.dashboard-section-heading h2,
+.dashboard-quick-card h2 {
+  font-size: 19px;
+  margin: 0 0 7px;
+}
+
+.dashboard-section-heading p,
+.dashboard-quick-card > p {
+  font-size: 13px;
+  color: #545b64;
+  margin: 0;
+}
+
+.dashboard-section-heading a,
+.dashboard-text-link {
+  color: #0972d3;
+  font-size: 13px;
+  font-weight: bold;
+  text-decoration: none;
+}
+
+.dashboard-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.dashboard-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  text-align: left;
+}
+
+.dashboard-table th {
+  background: #f2f3f3;
+  padding: 14px 12px;
+  border-bottom: 1px solid #d5dbdb;
+  white-space: nowrap;
+}
+
+.dashboard-table td {
+  padding: 15px 12px;
+  border-bottom: 1px solid #eaeded;
+}
+
+.dashboard-domain {
+  color: #0972d3;
+  font-weight: bold;
+}
+
+.dashboard-zone-badge {
+  display: inline-block;
+  background: #eaf3ff;
+  color: #0972d3;
+  padding: 5px 9px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.dashboard-action-link {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 0;
+  color: #16191f;
+  text-decoration: none;
+  border-bottom: 1px solid #eaeded;
+}
+
+.dashboard-action-link > span {
+  font-size: 25px;
+  color: #0972d3;
+}
+
+.dashboard-action-link strong,
+.dashboard-action-link small {
+  display: block;
+}
+
+.dashboard-action-link strong {
+  font-size: 14px;
+  margin-bottom: 5px;
+}
+
+.dashboard-action-link small {
+  color: #687078;
+  font-size: 12px;
+}
+
+.dashboard-action-link:hover strong {
+  color: #0972d3;
+}
+
+.dashboard-empty {
+  text-align: center;
+  padding: 35px 12px;
+}
+
+.dashboard-empty h3 {
+  margin-bottom: 8px;
+}
+
+.dashboard-empty p {
+  color: #545b64;
+  font-size: 13px;
+}
+
+.dashboard-error {
+  background: #fff4f2;
+  color: #d13212;
+  padding: 12px;
+  border: 1px solid #d13212;
+  border-radius: 5px;
+  margin-bottom: 20px;
+}
+
+@media (max-width: 1100px) {
+  .dashboard-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-content-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .dashboard-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-heading {
+    flex-direction: column;
+  }
+
+  .dashboard-primary-button {
+    width: 100%;
+    text-align: center;
+  }
+
+  .dashboard-section-heading {
+    align-items: flex-start;
+  }
+}
+
+
+
+
+@media (max-width: 768px) {
+  .aws-sidebar.mobile-open {
+    display: block;
+    position: absolute;
+    top: 64px;
+    left: 0;
+    width: 245px;
+    height: calc(100vh - 64px);
+    z-index: 100;
+    box-shadow: 3px 0 10px rgba(0, 0, 0, 0.15);
+  }
+}
+
+
+
+
+/* =================================
+   SHARED AWS LAYOUT
+================================= */
+
+.aws-layout {
+  min-height: 100vh;
+  width: 100%;
+  background: #f2f3f3;
+}
+
+.aws-header {
+  height: 64px;
+  width: 100%;
+  background: #232f3e;
+  color: white;
+  display: flex;
+  align-items: center;
+  padding: 0 24px;
+  gap: 28px;
+  position: relative;
+  z-index: 110;
+}
+
+.aws-logo {
+  font-size: 21px;
+  font-weight: bold;
+  color: white;
+  white-space: nowrap;
+}
+
+.aws-logo span {
+  font-size: 25px;
+  font-weight: 800;
+  color: #ff9900;
+  margin-right: 5px;
+}
+
+.aws-header-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 25px;
+  font-size: 13px;
+}
+
+.aws-body {
+  display: flex;
+  min-height: calc(100vh - 64px);
+  width: 100%;
+  position: relative;
+}
+
+.aws-sidebar {
+  width: 245px;
+  min-width: 245px;
+  background: #ffffff;
+  border-right: 1px solid #d5dbdb;
+  padding: 22px 14px;
+  flex-shrink: 0;
+  display: block;
+}
+
+.aws-sidebar-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #16191f;
+  padding: 0 12px;
+  margin-bottom: 22px;
+}
+
+.aws-navigation {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.aws-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 12px;
+  border-radius: 5px;
+  font-size: 14px;
+  color: #414d5c;
+  text-decoration: none;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.aws-nav-link:hover {
+  background: #f2f3f3;
+  color: #0972d3;
+}
+
+.aws-nav-link.active {
+  background: #eaf3ff;
+  color: #0972d3;
+  font-weight: 700;
+}
+
+.aws-nav-link svg {
+  flex-shrink: 0;
+}
+
+.aws-main {
+  flex: 1;
+  min-width: 0;
+  width: calc(100% - 245px);
+}
+
+.aws-content {
+  width: 100%;
+  min-width: 0;
+  padding: 32px;
+}
+
+.aws-mobile-menu {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: white;
+  padding: 5px;
+}
+
+.aws-sidebar-overlay {
+  display: none;
+}
+
+/* =================================
+   RESPONSIVE LAYOUT
+================================= */
+
+@media (max-width: 768px) {
+  .aws-header {
+    padding: 0 14px;
+    gap: 15px;
+  }
+
+  .aws-mobile-menu {
+    display: flex;
+  }
+
+  .aws-header-right {
+    display: none;
+  }
+
+  .aws-sidebar {
+    display: none;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 245px;
+    min-width: 245px;
+    height: calc(100vh - 64px);
+    overflow-y: auto;
+    z-index: 120;
+    box-shadow: 3px 0 12px rgba(0, 0, 0, 0.15);
+  }
+
+  .aws-sidebar.mobile-open {
+    display: block;
+  }
+
+  .aws-sidebar-overlay {
+    display: block;
+    position: fixed;
+    inset: 64px 0 0;
+    width: 100%;
+    height: calc(100vh - 64px);
+    background: rgba(0, 0, 0, 0.25);
+    border: none;
+    z-index: 115;
+  }
+
+  .aws-main {
+    width: 100%;
+  }
+
+  .aws-content {
+    padding: 18px;
+  }
+}
+
+@media (max-width: 480px) {
+  .aws-logo {
+    font-size: 18px;
+  }
+
+  .aws-content {
+    padding: 14px;
+  }
+}
+
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
