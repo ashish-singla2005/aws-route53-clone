@@ -5,9 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import AwsLayout from "../components/AwsLayout";
 import { useAuth } from "../auth/context";
-
-const API = "http://127.0.0.1:8000";
-
+import { useRouter } from "next/navigation";
+const API = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 type HostedZone = {
   id: number;
   name: string;
@@ -40,7 +39,14 @@ type RecordListResponse = {
 };
 
 export default function Dashboard() {
+  const router = useRouter();
   const { token, loading: authLoading } = useAuth();
+
+  useEffect(() => {
+    if (!authLoading && !token) {
+      router.replace("/login");
+    }
+  }, [authLoading, token, router]);
 
   const [zones, setZones] = useState<HostedZone[]>([]);
   const [recordCount, setRecordCount] = useState(0);
@@ -126,7 +132,17 @@ export default function Dashboard() {
     (zone) => zone.zone_type.toLowerCase() === "private"
   ).length;
 
+ if (authLoading || !token) {
   return (
+    <main className="aws-content">
+      <p style={{ textAlign: "center", padding: 30 }}>
+        Checking authentication...
+      </p>
+    </main>
+  );
+}
+
+return (
     <AwsLayout>
       <main className="aws-content dashboard-page">
         <div className="breadcrumb">Route 53 / Dashboard</div>

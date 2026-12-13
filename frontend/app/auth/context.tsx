@@ -1,6 +1,9 @@
+
 "use client";
 
 import { createContext, useContext, useState, useEffect, ReactNode } from "react";
+
+const API = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
 interface User {
   username: string;
@@ -26,15 +29,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const storedToken = localStorage.getItem("route53_token");
     const storedUser = localStorage.getItem("route53_user");
+
     if (storedToken && storedUser) {
       setToken(storedToken);
       setUser(JSON.parse(storedUser));
     }
+
     setLoading(false);
   }, []);
 
   const login = async (username: string, password: string) => {
-    const response = await fetch("http://127.0.0.1:8000/auth/login", {
+    const response = await fetch(`${API}/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ username, password }),
@@ -48,7 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const data = await response.json();
     const accessToken = data.access_token;
 
-    const userResponse = await fetch("http://127.0.0.1:8000/auth/me", {
+    const userResponse = await fetch(`${API}/auth/me`, {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
 
@@ -60,17 +65,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     setToken(accessToken);
     setUser(userData);
+
     localStorage.setItem("route53_token", accessToken);
     localStorage.setItem("route53_user", JSON.stringify(userData));
   };
 
-  const logout = () => {
-    setToken(null);
-    setUser(null);
-    localStorage.removeItem("route53_token");
-    localStorage.removeItem("route53_user");
-  };
+ const logout = () => {
+  setToken(null);
+  setUser(null);
 
+  localStorage.removeItem("route53_token");
+  localStorage.removeItem("route53_user");
+
+  window.location.replace("/login");
+};
   return (
     <AuthContext.Provider value={{ user, token, login, logout, loading }}>
       {children}
@@ -80,8 +88,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export function useAuth() {
   const context = useContext(AuthContext);
+
   if (context === undefined) {
     throw new Error("useAuth must be used within an AuthProvider");
   }
+
   return context;
 }

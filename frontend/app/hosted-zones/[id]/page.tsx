@@ -9,7 +9,7 @@ import {
   type FormEvent,
   type ChangeEvent,
 } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import AwsLayout from "../../components/AwsLayout";
 import { useAuth } from "../../auth/context";
 import {
@@ -22,8 +22,7 @@ import {
   FileText,
 } from "lucide-react";
 
-const API = "http://127.0.0.1:8000";
-
+const API = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 const RECORD_TYPES = [
   "A", "AAAA", "CNAME", "TXT", "MX",
   "NS", "PTR", "SRV", "CAA",
@@ -46,8 +45,15 @@ type DNSRecordListResponse = {
 };
 
 function HostedZoneDetailsContent() {
-  const { id: zoneId } = useParams<{ id: string }>();
-  const { token, loading: authLoading } = useAuth();
+  const router = useRouter();
+const { id: zoneId } = useParams<{ id: string }>();
+const { token, loading: authLoading } = useAuth();
+
+useEffect(() => {
+  if (!authLoading && !token) {
+    router.replace("/login");
+  }
+}, [authLoading, token, router]);
 
   const [records, setRecords] = useState<DNSRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -518,8 +524,7 @@ function HostedZoneDetailsContent() {
     }
   }
 
-  if (authLoading) {
-    return (
+if (authLoading || !token) {    return (
       <AwsLayout>
         <main className="aws-content dns-page">
           <p style={{ textAlign: "center", padding: 30 }}>

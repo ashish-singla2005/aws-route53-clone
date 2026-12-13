@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Plus, Search, Trash2, RefreshCw, X, Edit2, ChevronLeft, ChevronRight } from "lucide-react";
 import AwsLayout from "./components/AwsLayout";
 import { useAuth } from "./auth/context";
@@ -14,10 +15,15 @@ type HostedZone = {
   created_at: string;
 };
 
-const API = "http://127.0.0.1:8000";
-
+const API = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 export default function HomePage() {
+  const router = useRouter();
   const { token, loading: authLoading } = useAuth();
+  useEffect(() => {
+  if (!authLoading && !token) {
+    router.replace("/login");
+  }
+}, [authLoading, token, router]);
   const [zones, setZones] = useState<HostedZone[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -38,7 +44,15 @@ export default function HomePage() {
   const [error, setError] = useState("");
 
   const fetchZones = useCallback(async () => {
-    if (authLoading) return;
+    if (authLoading || !token) {
+  return (
+    <main className="aws-content">
+      <p style={{ textAlign: "center", padding: 30 }}>
+        Checking authentication...
+      </p>
+    </main>
+  );
+}
 
     if (!token) {
       setZones([]);
