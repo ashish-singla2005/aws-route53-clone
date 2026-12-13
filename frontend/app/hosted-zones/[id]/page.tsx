@@ -11,6 +11,16 @@ import {
 } from "react";
 import { useParams } from "next/navigation";
 import AwsLayout from "../../components/AwsLayout";
+import { useAuth } from "../../auth/context";
+import {
+  Plus,
+  Download,
+  Upload,
+  Trash2,
+  ChevronLeft,
+  ChevronRight,
+  FileText,
+} from "lucide-react";
 
 const API = "http://127.0.0.1:8000";
 
@@ -28,68 +38,27 @@ type DNSRecord = {
   value: string;
 };
 
-function parseCSV(text: string): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let field = "";
-  let insideQuotes = false;
-
-  for (let i = 0; i < text.length; i++) {
-    const char = text[i];
-
-    if (char === '"') {
-      if (insideQuotes && text[i + 1] === '"') {
-        field += '"';
-        i++;
-      } else {
-        insideQuotes = !insideQuotes;
-      }
-    } else if (char === "," && !insideQuotes) {
-      row.push(field);
-      field = "";
-    } else if (
-      (char === "\n" || char === "\r") &&
-      !insideQuotes
-    ) {
-      if (char === "\r" && text[i + 1] === "\n") i++;
-
-      row.push(field);
-
-      if (row.some((item) => item.trim() !== "")) {
-        rows.push(row);
-      }
-
-      row = [];
-      field = "";
-    } else {
-      field += char;
-    }
-  }
-
-  row.push(field);
-
-  if (row.some((item) => item.trim() !== "")) {
-    rows.push(row);
-  }
-
-  return rows;
-}
-
-function escapeCSV(value: string | number): string {
-  const text = String(value);
-  return `"${text.replace(/"/g, '""')}"`;
-}
+type DNSRecordListResponse = {
+  records: DNSRecord[];
+  total: number;
+  page: number;
+  limit: number;
+};
 
 function HostedZoneDetailsContent() {
   const { id: zoneId } = useParams<{ id: string }>();
+  const { token, loading: authLoading } = useAuth();
 
   const [records, setRecords] = useState<DNSRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [showBulkConfirm, setShowBulkConfirm] = useState(false);
 
   const [name, setName] = useState("");
   const [recordType, setRecordType] = useState("A");
@@ -101,25 +70,58 @@ function HostedZoneDetailsContent() {
 
   const [currentPage, setCurrentPage] = useState(1);
   const recordsPerPage = 5;
+  const [totalRecords, setTotalRecords] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [selectAll, setSelectAll] = useState(false);
 
   const [error, setError] = useState("");
   const [importMessage, setImportMessage] = useState("");
 
   const fetchRecords = useCallback(async () => {
+    if (authLoading) return;
+
+    if (!token) {
+      setRecords([]);
+      setTotalRecords(0);
+      setTotalPages(1);
+      setLoading(false);
+      return;
+    }
+
     try {
       setLoading(true);
       setError("");
 
+      const params = new URLSearchParams({
+        page: currentPage.toString(),
+        limit: recordsPerPage.toString(),
+      });
+
+      if (search) params.append("search", search);
+      if (filterType !== "ALL") {
+        params.append("record_type", filterType);
+      }
+
       const response = await fetch(
-        `${API}/hosted-zones/${zoneId}/records/`
+        `${API}/hosted-zones/${zoneId}/records/?${params.toString()}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
       );
 
       if (!response.ok) {
         throw new Error("Failed to fetch DNS records");
       }
 
-      const data: DNSRecord[] = await response.json();
-      setRecords(data);
+      const data: DNSRecordListResponse = await response.json();
+
+      setRecords(data.records);
+      setTotalRecords(data.total);
+      setTotalPages(Math.max(1, Math.ceil(data.total / data.limit)));
     } catch (err) {
       setError(
         err instanceof Error
@@ -129,42 +131,41 @@ function HostedZoneDetailsContent() {
     } finally {
       setLoading(false);
     }
-  }, [zoneId]);
+  }, [zoneId, currentPage, search, filterType, token, authLoading]);
 
   useEffect(() => {
     fetchRecords();
   }, [fetchRecords]);
 
-  const filteredRecords = records.filter((record) => {
-    const searchText = search.toLowerCase();
-
-    const matchesSearch =
-      record.name.toLowerCase().includes(searchText) ||
-      record.value.toLowerCase().includes(searchText);
-
-    const matchesType =
-      filterType === "ALL" ||
-      record.record_type === filterType;
-
-    return matchesSearch && matchesType;
-  });
-
-  const totalPages = Math.ceil(
-    filteredRecords.length / recordsPerPage
-  );
-
-  const startIndex = (currentPage - 1) * recordsPerPage;
-
-  const paginatedRecords = filteredRecords.slice(
-    startIndex,
-    startIndex + recordsPerPage
-  );
-
   useEffect(() => {
-    if (currentPage > Math.max(totalPages, 1)) {
-      setCurrentPage(Math.max(totalPages, 1));
+    setSelectedIds(new Set());
+    setSelectAll(false);
+  }, [records]);
+
+  const handleSelectAll = () => {
+    if (selectAll) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(records.map((r) => r.id)));
     }
-  }, [currentPage, totalPages]);
+
+    setSelectAll(!selectAll);
+  };
+
+  const handleSelectOne = (id: number) => {
+    const newSelected = new Set(selectedIds);
+
+    if (newSelected.has(id)) {
+      newSelected.delete(id);
+    } else {
+      newSelected.add(id);
+    }
+
+    setSelectedIds(newSelected);
+    setSelectAll(
+      newSelected.size === records.length && records.length > 0
+    );
+  };
 
   function resetForm() {
     setName("");
@@ -178,6 +179,11 @@ function HostedZoneDetailsContent() {
   async function saveRecord(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
+    if (!token) {
+      setError("Please log in first.");
+      return;
+    }
+
     try {
       setSaving(true);
       setError("");
@@ -190,6 +196,7 @@ function HostedZoneDetailsContent() {
         method: editingId ? "PUT" : "POST",
         headers: {
           "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           name,
@@ -230,6 +237,11 @@ function HostedZoneDetailsContent() {
   }
 
   async function deleteRecord(recordId: number) {
+    if (!token) {
+      setError("Please log in first.");
+      return;
+    }
+
     if (!confirm("Are you sure you want to delete this record?")) {
       return;
     }
@@ -239,7 +251,12 @@ function HostedZoneDetailsContent() {
 
       const response = await fetch(
         `${API}/hosted-zones/${zoneId}/records/${recordId}`,
-        { method: "DELETE" }
+        {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
       );
 
       if (!response.ok) {
@@ -256,46 +273,142 @@ function HostedZoneDetailsContent() {
     }
   }
 
-  function exportCSV() {
-    const headers = ["name", "record_type", "ttl", "value"];
+  async function bulkDelete() {
+    if (selectedIds.size === 0) return;
 
-    const csvRows = [
-      headers.join(","),
-      ...records.map((record) =>
-        [
-          record.name,
-          record.record_type,
-          record.ttl,
-          record.value,
-        ]
-          .map(escapeCSV)
-          .join(",")
-      ),
-    ];
+    if (!token) {
+      setError("Please log in first.");
+      return;
+    }
 
-    const csvContent = csvRows.join("\r\n");
+    if (!confirm(`Delete ${selectedIds.size} selected records?`)) {
+      return;
+    }
 
-    const blob = new Blob([csvContent], {
-      type: "text/csv;charset=utf-8;",
-    });
+    try {
+      setBulkDeleting(true);
+      setError("");
 
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
+      const response = await fetch(
+        `${API}/hosted-zones/${zoneId}/records/bulk-delete`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(Array.from(selectedIds)),
+        }
+      );
 
-    link.href = url;
-    link.download = `hosted-zone-${zoneId}-records.csv`;
+      if (!response.ok) {
+        throw new Error("Failed to delete records");
+      }
 
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
+      setSelectedIds(new Set());
+      setSelectAll(false);
+      await fetchRecords();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not delete records"
+      );
+    } finally {
+      setBulkDeleting(false);
+      setShowBulkConfirm(false);
+    }
+  }
 
-    URL.revokeObjectURL(url);
+  async function exportCSV() {
+    if (!token) {
+      setError("Please log in first.");
+      return;
+    }
+
+    try {
+      setExporting(true);
+      setError("");
+
+      const response = await fetch(
+        `${API}/hosted-zones/${zoneId}/records/export/csv`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      if (!response.ok) throw new Error("Export failed");
+
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+
+      link.href = url;
+      link.download = `${zoneId}-records.csv`;
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Export failed");
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function exportJSON() {
+    if (!token) {
+      setError("Please log in first.");
+      return;
+    }
+
+    try {
+      setExporting(true);
+      setError("");
+
+      const response = await fetch(
+        `${API}/hosted-zones/${zoneId}/records/export/json`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      if (!response.ok) throw new Error("Export failed");
+
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+
+      link.href = url;
+      link.download = `${zoneId}-records.json`;
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Export failed");
+    } finally {
+      setExporting(false);
+    }
   }
 
   async function importCSV(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
-
     if (!file) return;
+
+    if (!token) {
+      setError("Please log in first.");
+      e.target.value = "";
+      return;
+    }
 
     setImportMessage("");
     setError("");
@@ -303,115 +416,118 @@ function HostedZoneDetailsContent() {
     try {
       setImporting(true);
 
-      const text = await file.text();
-      const rows = parseCSV(text);
+      const formData = new FormData();
+      formData.append("file", file);
 
-      if (rows.length < 2) {
-        throw new Error("CSV file has no DNS records.");
-      }
-
-      const headers = rows[0].map((header) =>
-        header.trim().toLowerCase()
+      const response = await fetch(
+        `${API}/hosted-zones/${zoneId}/records/import/csv`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          body: formData,
+        }
       );
 
-      const requiredHeaders = [
-        "name",
-        "record_type",
-        "ttl",
-        "value",
-      ];
+      const data = await response.json();
 
-      const indexes = requiredHeaders.map((header) =>
-        headers.indexOf(header)
-      );
-
-      if (indexes.some((index) => index === -1)) {
-        throw new Error(
-          "Invalid CSV headers. Required: name, record_type, ttl, value."
-        );
+      if (!response.ok) {
+        throw new Error(data.detail || "Import failed");
       }
 
-      let successCount = 0;
-      const failures: string[] = [];
-
-      for (let i = 1; i < rows.length; i++) {
-        const row = rows[i];
-
-        const recordName = row[indexes[0]]?.trim();
-        const type = row[indexes[1]]?.trim().toUpperCase();
-        const recordTTL = Number(row[indexes[2]]?.trim());
-        const recordValue = row[indexes[3]]?.trim();
-
-        if (
-          !recordName ||
-          !type ||
-          !RECORD_TYPES.includes(type) ||
-          !Number.isInteger(recordTTL) ||
-          recordTTL <= 0 ||
-          !recordValue
-        ) {
-          failures.push(`Row ${i + 1}: Invalid record data`);
-          continue;
-        }
-
-        try {
-          const response = await fetch(
-            `${API}/hosted-zones/${zoneId}/records/`,
-            {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify({
-                name: recordName,
-                record_type: type,
-                ttl: recordTTL,
-                value: recordValue,
-              }),
-            }
-          );
-
-          if (!response.ok) {
-            const errorData = await response.json();
-            throw new Error(
-              errorData.detail || "Import failed"
-            );
-          }
-
-          successCount++;
-        } catch (err) {
-          failures.push(
-            `Row ${i + 1}: ${
-              err instanceof Error
-                ? err.message
-                : "Import failed"
-            }`
-          );
-        }
-      }
-
-      await fetchRecords();
       setCurrentPage(1);
+      await fetchRecords();
 
       setImportMessage(
-        `Import completed: ${successCount} record(s) imported.`
+        `Import completed: ${data.imported} record(s) imported.`
       );
 
-      if (failures.length > 0) {
+      if (data.errors && data.errors.length > 0) {
         setError(
-          `${failures.length} row(s) could not be imported:\n${failures.join("\n")}`
+          `${data.errors.length} row(s) failed:\n${data.errors.join("\n")}`
+        );
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not import CSV"
+      );
+    } finally {
+      setImporting(false);
+      e.target.value = "";
+    }
+  }
+
+  async function importBIND(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!token) {
+      setError("Please log in first.");
+      e.target.value = "";
+      return;
+    }
+
+    setImportMessage("");
+    setError("");
+
+    try {
+      setImporting(true);
+
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const response = await fetch(
+        `${API}/hosted-zones/${zoneId}/records/import/bind`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          body: formData,
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.detail || "Import failed");
+      }
+
+      setCurrentPage(1);
+      await fetchRecords();
+
+      setImportMessage(
+        `BIND import completed: ${data.imported} record(s) imported.`
+      );
+
+      if (data.errors && data.errors.length > 0) {
+        setError(
+          `${data.errors.length} error(s):\n${data.errors.join("\n")}`
         );
       }
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "Could not import CSV file"
+          : "Could not import BIND file"
       );
     } finally {
       setImporting(false);
       e.target.value = "";
     }
+  }
+
+  if (authLoading) {
+    return (
+      <AwsLayout>
+        <main className="aws-content dns-page">
+          <p style={{ textAlign: "center", padding: 30 }}>
+            Checking authentication...
+          </p>
+        </main>
+      </AwsLayout>
+    );
   }
 
   return (
@@ -431,14 +547,35 @@ function HostedZoneDetailsContent() {
             </div>
 
             <div className="dns-actions">
-              <button
-                type="button"
-                className="dns-cancel-button"
-                onClick={exportCSV}
-                disabled={records.length === 0 || loading}
+              <div
+                style={{
+                  display: "flex",
+                  gap: "8px",
+                  alignItems: "center",
+                }}
               >
-                Export CSV
-              </button>
+                <button
+                  type="button"
+                  className="dns-cancel-button"
+                  onClick={exportCSV}
+                  disabled={
+                    records.length === 0 || loading || exporting
+                  }
+                >
+                  <Download size={16} /> CSV
+                </button>
+
+                <button
+                  type="button"
+                  className="dns-cancel-button"
+                  onClick={exportJSON}
+                  disabled={
+                    records.length === 0 || loading || exporting
+                  }
+                >
+                  <FileText size={16} /> JSON
+                </button>
+              </div>
 
               <label
                 className="dns-create-button"
@@ -447,11 +584,46 @@ function HostedZoneDetailsContent() {
                   cursor: importing ? "not-allowed" : "pointer",
                 }}
               >
+                <Upload
+                  size={16}
+                  style={{
+                    display: "inline",
+                    marginRight: "6px",
+                  }}
+                />
                 {importing ? "Importing..." : "Import CSV"}
+
                 <input
                   type="file"
                   accept=".csv,text/csv"
                   onChange={importCSV}
+                  disabled={importing}
+                  style={{ display: "none" }}
+                />
+              </label>
+
+              <label
+                className="dns-create-button"
+                style={{
+                  opacity: importing ? 0.6 : 1,
+                  cursor: importing ? "not-allowed" : "pointer",
+                  background: "#232f3e",
+                  borderColor: "#232f3e",
+                }}
+              >
+                <FileText
+                  size={16}
+                  style={{
+                    display: "inline",
+                    marginRight: "6px",
+                  }}
+                />
+                {importing ? "Importing..." : "Import BIND"}
+
+                <input
+                  type="file"
+                  accept=".zone,.bind,.txt"
+                  onChange={importBIND}
                   disabled={importing}
                   style={{ display: "none" }}
                 />
@@ -464,6 +636,7 @@ function HostedZoneDetailsContent() {
                   resetForm();
                   setShowForm(true);
                 }}
+                data-testid="create-record"
               >
                 + Create Record
               </button>
@@ -568,7 +741,7 @@ function HostedZoneDetailsContent() {
           )}
 
           <div className="dns-record-heading">
-            <h2>Records ({filteredRecords.length})</h2>
+            <h2>Records ({totalRecords})</h2>
           </div>
 
           <div className="dns-toolbar">
@@ -598,11 +771,48 @@ function HostedZoneDetailsContent() {
                 </option>
               ))}
             </select>
+
+            {selectedIds.size > 0 && (
+              <div
+                style={{
+                  display: "flex",
+                  gap: "8px",
+                  alignItems: "center",
+                }}
+              >
+                <span
+                  style={{
+                    color: "#545b64",
+                    fontSize: "13px",
+                  }}
+                >
+                  {selectedIds.size} selected
+                </span>
+
+                <button
+                  type="button"
+                  className="dns-delete-button"
+                  onClick={() => setShowBulkConfirm(true)}
+                  disabled={bulkDeleting}
+                >
+                  <Trash2
+                    size={16}
+                    style={{
+                      display: "inline",
+                      marginRight: "4px",
+                    }}
+                  />
+                  Delete Selected
+                </button>
+              </div>
+            )}
           </div>
 
           {loading ? (
-            <p>Loading DNS records...</p>
-          ) : filteredRecords.length === 0 ? (
+            <p style={{ textAlign: "center", padding: 30 }}>
+              Loading DNS records...
+            </p>
+          ) : records.length === 0 ? (
             <div className="dns-empty">
               <h3>No DNS records found</h3>
               <p>
@@ -615,6 +825,18 @@ function HostedZoneDetailsContent() {
                 <table>
                   <thead>
                     <tr>
+                      <th style={{ width: "40px" }}>
+                        <input
+                          type="checkbox"
+                          checked={selectAll}
+                          onChange={handleSelectAll}
+                          style={{
+                            width: "16px",
+                            height: "16px",
+                            cursor: "pointer",
+                          }}
+                        />
+                      </th>
                       <th>Name</th>
                       <th>Type</th>
                       <th>TTL</th>
@@ -624,8 +846,23 @@ function HostedZoneDetailsContent() {
                   </thead>
 
                   <tbody>
-                    {paginatedRecords.map((record) => (
+                    {records.map((record) => (
                       <tr key={record.id}>
+                        <td>
+                          <input
+                            type="checkbox"
+                            checked={selectedIds.has(record.id)}
+                            onChange={() =>
+                              handleSelectOne(record.id)
+                            }
+                            style={{
+                              width: "16px",
+                              height: "16px",
+                              cursor: "pointer",
+                            }}
+                          />
+                        </td>
+
                         <td>{record.name}</td>
 
                         <td>
@@ -653,7 +890,9 @@ function HostedZoneDetailsContent() {
                             <button
                               type="button"
                               className="dns-delete-button"
-                              onClick={() => deleteRecord(record.id)}
+                              onClick={() =>
+                                deleteRecord(record.id)
+                              }
                             >
                               Delete
                             </button>
@@ -667,12 +906,13 @@ function HostedZoneDetailsContent() {
 
               <div className="dns-pagination">
                 <p className="dns-count">
-                  Showing {startIndex + 1} -{" "}
+                  Showing{" "}
+                  {((currentPage - 1) * recordsPerPage) + 1} -{" "}
                   {Math.min(
-                    startIndex + recordsPerPage,
-                    filteredRecords.length
+                    currentPage * recordsPerPage,
+                    totalRecords
                   )}{" "}
-                  of {filteredRecords.length} records
+                  of {totalRecords} records
                 </p>
 
                 <div className="dns-pagination-controls">
@@ -684,7 +924,7 @@ function HostedZoneDetailsContent() {
                       setCurrentPage(currentPage - 1)
                     }
                   >
-                    Previous
+                    <ChevronLeft size={16} />
                   </button>
 
                   <span>
@@ -699,11 +939,71 @@ function HostedZoneDetailsContent() {
                       setCurrentPage(currentPage + 1)
                     }
                   >
-                    Next
+                    <ChevronRight size={16} />
                   </button>
                 </div>
               </div>
             </>
+          )}
+
+          {showBulkConfirm && (
+            <div
+              className="aws-modal-overlay"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) {
+                  setShowBulkConfirm(false);
+                }
+              }}
+            >
+              <div
+                className="aws-modal"
+                style={{ maxWidth: "400px" }}
+              >
+                <h2>
+                  Delete {selectedIds.size} Records
+                </h2>
+
+                <p
+                  style={{
+                    color: "#545b64",
+                    marginBottom: "20px",
+                  }}
+                >
+                  Are you sure you want to permanently delete{" "}
+                  {selectedIds.size} selected DNS record(s)?
+                  This action cannot be undone.
+                </p>
+
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "flex-end",
+                    gap: "12px",
+                  }}
+                >
+                  <button
+                    type="button"
+                    className="aws-button secondary"
+                    onClick={() => setShowBulkConfirm(false)}
+                  >
+                    Cancel
+                  </button>
+
+                  <button
+                    type="button"
+                    className="aws-button"
+                    style={{
+                      background: "#d13212",
+                      borderColor: "#d13212",
+                    }}
+                    onClick={bulkDelete}
+                    disabled={bulkDeleting}
+                  >
+                    {bulkDeleting ? "Deleting..." : "Delete"}
+                  </button>
+                </div>
+              </div>
+            </div>
           )}
         </div>
       </main>

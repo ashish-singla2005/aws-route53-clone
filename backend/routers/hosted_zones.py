@@ -1,18 +1,18 @@
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
-from typing import List
-
+from typing import List, Optional
+from auth import get_current_active_user, User
 from database import get_db
 from models import HostedZone
-from schemas import HostedZoneCreate, HostedZoneUpdate, HostedZoneResponse
+from schemas import HostedZoneCreate, HostedZoneUpdate, HostedZoneResponse, HostedZoneListResponse
 
 router = APIRouter(
     prefix="/hosted-zones",
-    tags=["Hosted Zones"]
+    tags=["Hosted Zones"],
+    dependencies=[Depends(get_current_active_user)]
 )
-
 
 @router.post("/", response_model=HostedZoneResponse)
 def create_zone(zone: HostedZoneCreate, db: Session = Depends(get_db)):
@@ -37,14 +37,22 @@ def create_zone(zone: HostedZoneCreate, db: Session = Depends(get_db)):
     return new_zone
 
 
-@router.get("/", response_model=List[HostedZoneResponse])
-def get_zones(search: str = "", db: Session = Depends(get_db)):
+@router.get("/", response_model=HostedZoneListResponse)
+def get_zones(
+    search: str = "",
+    page: int = Query(1, ge=1),
+    limit: int = Query(10, ge=1, le=100),
+    db: Session = Depends(get_db)
+):
     query = db.query(HostedZone)
 
     if search:
         query = query.filter(HostedZone.name.contains(search))
 
-    return query.order_by(HostedZone.id.desc()).all()
+    total = query.count()
+    zones = query.order_by(HostedZone.id.desc()).offset((page - 1) * limit).limit(limit).all()
+
+    return {"zones": zones, "total": total, "page": page, "limit": limit}
 
 
 @router.get("/{zone_id}", response_model=HostedZoneResponse)

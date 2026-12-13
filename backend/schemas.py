@@ -1,7 +1,7 @@
-
 from pydantic import BaseModel, ConfigDict
-from typing import Optional
+from typing import Optional, List
 from datetime import datetime
+from typing import Literal
 
 
 class HostedZoneCreate(BaseModel):
@@ -25,7 +25,13 @@ class HostedZoneResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
-from typing import Literal
+
+class HostedZoneListResponse(BaseModel):
+    zones: List[HostedZoneResponse]
+    total: int
+    page: int
+    limit: int
+
 
 DNSRecordType = Literal[
     "A", "AAAA", "CNAME", "TXT", "MX",
@@ -57,3 +63,10 @@ class DNSRecordResponse(BaseModel):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class DNSRecordListResponse(BaseModel):
+    records: List[DNSRecordResponse]
+    total: int
+    page: int
+    limit: int

@@ -1,10 +1,10 @@
-
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Plus, Search, Trash2, RefreshCw, X } from "lucide-react";
+import { Plus, Search, Trash2, RefreshCw, X, Edit2, ChevronLeft, ChevronRight } from "lucide-react";
 import AwsLayout from "./components/AwsLayout";
+import { useAuth } from "./auth/context";
 
 type HostedZone = {
   id: number;
@@ -17,35 +17,56 @@ type HostedZone = {
 const API = "http://127.0.0.1:8000";
 
 export default function HomePage() {
+  const { token, loading: authLoading } = useAuth();
   const [zones, setZones] = useState<HostedZone[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [showModal, setShowModal] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
 
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [zoneType, setZoneType] = useState("Public");
 
+  const [currentPage, setCurrentPage] = useState(1);
+  const zonesPerPage = 10;
+  const [totalZones, setTotalZones] = useState(0);
+
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
   const fetchZones = useCallback(async () => {
+    if (authLoading) return;
+
+    if (!token) {
+      setZones([]);
+      setTotalZones(0);
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     setError("");
 
     try {
       const response = await fetch(
-        `${API}/hosted-zones/?search=${encodeURIComponent(search)}`
+        `${API}/hosted-zones/?search=${encodeURIComponent(search)}&page=${currentPage}&limit=${zonesPerPage}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
       );
 
       if (!response.ok) {
         throw new Error("Could not load Hosted Zones");
       }
 
-      const data: HostedZone[] = await response.json();
-      setZones(data);
+      const data = await response.json();
+      setZones(data.zones || data);
+      setTotalZones(data.total || data.length);
     } catch {
       setError(
         "Unable to connect to backend. Check if FastAPI is running."
@@ -53,7 +74,7 @@ export default function HomePage() {
     } finally {
       setLoading(false);
     }
-  }, [search]);
+  }, [search, currentPage, token, authLoading]);
 
   useEffect(() => {
     fetchZones();
@@ -61,6 +82,11 @@ export default function HomePage() {
 
   async function createZone(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+
+    if (!token) {
+      setError("Please log in again to create a Hosted Zone.");
+      return;
+    }
 
     setMessage("");
     setError("");
@@ -71,6 +97,7 @@ export default function HomePage() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           name,
@@ -101,7 +128,81 @@ export default function HomePage() {
     }
   }
 
+  async function updateZone(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+
+    if (!token) {
+      setError("Please log in again to update a Hosted Zone.");
+      return;
+    }
+
+    setMessage("");
+    setError("");
+    setSaving(true);
+
+    try {
+      const response = await fetch(`${API}/hosted-zones/${editingId}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          name,
+          description,
+          zone_type: zoneType,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.detail || "Failed to update Hosted Zone");
+      }
+
+      setShowModal(false);
+      setEditingId(null);
+      setName("");
+      setDescription("");
+      setZoneType("Public");
+      setMessage("Hosted Zone updated successfully!");
+
+      await fetchZones();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Something went wrong"
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function openEditModal(zone: HostedZone) {
+    setEditingId(zone.id);
+    setName(zone.name);
+    setDescription(zone.description || "");
+    setZoneType(zone.zone_type);
+    setShowModal(true);
+    setError("");
+    setMessage("");
+  }
+
+  function openCreateModal() {
+    setEditingId(null);
+    setName("");
+    setDescription("");
+    setZoneType("Public");
+    setShowModal(true);
+    setError("");
+    setMessage("");
+  }
+
   async function deleteZone(id: number) {
+    if (!token) {
+      setError("Please log in again to delete a Hosted Zone.");
+      return;
+    }
+
     if (
       !window.confirm("Are you sure you want to delete this Hosted Zone?")
     ) {
@@ -115,6 +216,9 @@ export default function HomePage() {
     try {
       const response = await fetch(`${API}/hosted-zones/${id}`, {
         method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
       });
 
       if (!response.ok) {
@@ -130,6 +234,20 @@ export default function HomePage() {
     } finally {
       setDeletingId(null);
     }
+  }
+
+  const totalPages = Math.max(1, Math.ceil(totalZones / zonesPerPage));
+
+  if (authLoading) {
+    return (
+      <AwsLayout>
+        <main className="aws-content">
+          <p style={{ textAlign: "center", padding: 30 }}>
+            Checking authentication...
+          </p>
+        </main>
+      </AwsLayout>
+    );
   }
 
   return (
@@ -186,7 +304,7 @@ export default function HomePage() {
           >
             <div>
               <h2 style={{ fontSize: "20px", fontWeight: "bold" }}>
-                Hosted zones ({zones.length})
+                Hosted zones ({totalZones})
               </h2>
 
               <p
@@ -203,10 +321,8 @@ export default function HomePage() {
             <button
               type="button"
               className="aws-button"
-              onClick={() => {
-                setError("");
-                setShowModal(true);
-              }}
+              onClick={openCreateModal}
+              data-testid="create-zone"
             >
               <Plus size={15} style={{ display: "inline" }} /> Create hosted
               zone
@@ -237,7 +353,10 @@ export default function HomePage() {
                 style={{ paddingLeft: "38px" }}
                 placeholder="Search hosted zones by domain name"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setCurrentPage(1);
+                }}
               />
             </div>
 
@@ -302,33 +421,88 @@ export default function HomePage() {
                     <td>{zone.description || "—"}</td>
 
                     <td>
-                      <button
-                        type="button"
-                        onClick={() => deleteZone(zone.id)}
-                        title="Delete hosted zone"
-                        aria-label={`Delete ${zone.name}`}
-                        disabled={deletingId !== null}
-                        style={{
-                          border: "none",
-                          background: "transparent",
-                          color: "#b42318",
-                          cursor:
-                            deletingId !== null ? "not-allowed" : "pointer",
-                          opacity: deletingId !== null ? 0.5 : 1,
-                        }}
-                      >
-                        {deletingId === zone.id ? (
-                          "Deleting..."
-                        ) : (
-                          <Trash2 size={17} />
-                        )}
-                      </button>
+                      <div style={{ display: "flex", gap: "8px" }}>
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(zone)}
+                          title="Edit hosted zone"
+                          aria-label={`Edit ${zone.name}`}
+                          disabled={saving}
+                          style={{
+                            border: "none",
+                            background: "transparent",
+                            color: "#0972d3",
+                            cursor: saving ? "not-allowed" : "pointer",
+                            opacity: saving ? 0.5 : 1,
+                          }}
+                        >
+                          <Edit2 size={17} />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => deleteZone(zone.id)}
+                          title="Delete hosted zone"
+                          aria-label={`Delete ${zone.name}`}
+                          disabled={deletingId !== null}
+                          style={{
+                            border: "none",
+                            background: "transparent",
+                            color: "#b42318",
+                            cursor:
+                              deletingId !== null ? "not-allowed" : "pointer",
+                            opacity: deletingId !== null ? 0.5 : 1,
+                          }}
+                        >
+                          {deletingId === zone.id ? (
+                            "Deleting..."
+                          ) : (
+                            <Trash2 size={17} />
+                          )}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
               )}
             </tbody>
           </table>
+
+          {totalPages > 1 && (
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "center",
+                alignItems: "center",
+                gap: "12px",
+                marginTop: "20px",
+                paddingTop: "16px",
+                borderTop: "1px solid #eaeded",
+              }}
+            >
+              <button
+                type="button"
+                className="aws-button secondary"
+                onClick={() => setCurrentPage(currentPage - 1)}
+                disabled={currentPage === 1}
+              >
+                <ChevronLeft size={16} /> Previous
+              </button>
+
+              <span style={{ color: "#545b64", fontSize: "14px" }}>
+                Page {currentPage} of {totalPages}
+              </span>
+
+              <button
+                type="button"
+                className="aws-button secondary"
+                onClick={() => setCurrentPage(currentPage + 1)}
+                disabled={currentPage >= totalPages}
+              >
+                Next <ChevronRight size={16} />
+              </button>
+            </div>
+          )}
         </section>
       </main>
 
@@ -338,6 +512,7 @@ export default function HomePage() {
           onClick={(e) => {
             if (e.target === e.currentTarget && !saving) {
               setShowModal(false);
+              setEditingId(null);
             }
           }}
         >
@@ -349,11 +524,14 @@ export default function HomePage() {
                 alignItems: "center",
               }}
             >
-              <h2>Create hosted zone</h2>
+              <h2>{editingId ? "Edit hosted zone" : "Create hosted zone"}</h2>
 
               <button
                 type="button"
-                onClick={() => setShowModal(false)}
+                onClick={() => {
+                  setShowModal(false);
+                  setEditingId(null);
+                }}
                 aria-label="Close"
                 disabled={saving}
                 style={{
@@ -365,7 +543,7 @@ export default function HomePage() {
               </button>
             </div>
 
-            <form onSubmit={createZone}>
+            <form onSubmit={editingId ? updateZone : createZone}>
               <div className="aws-field">
                 <label>Domain name *</label>
 
@@ -375,6 +553,7 @@ export default function HomePage() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   required
+                  disabled={editingId !== null}
                 />
               </div>
 
@@ -396,6 +575,7 @@ export default function HomePage() {
                   className="aws-input"
                   value={zoneType}
                   onChange={(e) => setZoneType(e.target.value)}
+                  disabled={editingId !== null}
                 >
                   <option value="Public">Public hosted zone</option>
                   <option value="Private">Private hosted zone</option>
@@ -413,7 +593,10 @@ export default function HomePage() {
                 <button
                   type="button"
                   className="aws-button secondary"
-                  onClick={() => setShowModal(false)}
+                  onClick={() => {
+                    setShowModal(false);
+                    setEditingId(null);
+                  }}
                   disabled={saving}
                 >
                   Cancel
@@ -424,7 +607,7 @@ export default function HomePage() {
                   className="aws-button"
                   disabled={saving}
                 >
-                  {saving ? "Creating..." : "Create hosted zone"}
+                  {saving ? "Saving..." : editingId ? "Update hosted zone" : "Create hosted zone"}
                 </button>
               </div>
             </form>

@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import AwsLayout from "../components/AwsLayout";
+import { useAuth } from "../auth/context";
 
 const API = "http://127.0.0.1:8000";
 
@@ -24,38 +25,72 @@ type DNSRecord = {
   value: string;
 };
 
+type ZoneListResponse = {
+  zones: HostedZone[];
+  total: number;
+  page: number;
+  limit: number;
+};
+
+type RecordListResponse = {
+  records: DNSRecord[];
+  total: number;
+  page: number;
+  limit: number;
+};
+
 export default function Dashboard() {
+  const { token, loading: authLoading } = useAuth();
+
   const [zones, setZones] = useState<HostedZone[]>([]);
   const [recordCount, setRecordCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   const loadDashboard = useCallback(async () => {
+    if (authLoading) return;
+
+    if (!token) {
+      setLoading(false);
+      return;
+    }
+
     try {
       setLoading(true);
       setError("");
 
-      const response = await fetch(`${API}/hosted-zones/`);
+      const response = await fetch(`${API}/hosted-zones/`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
 
       if (!response.ok) {
         throw new Error("Could not load hosted zones");
       }
 
-      const zoneData: HostedZone[] = await response.json();
-      setZones(zoneData);
+      const zoneData: ZoneListResponse = await response.json();
+      setZones(zoneData.zones);
 
       const recordResults = await Promise.all(
-        zoneData.map(async (zone) => {
+        zoneData.zones.map(async (zone) => {
           const recordResponse = await fetch(
-            `${API}/hosted-zones/${zone.id}/records/`
+            `${API}/hosted-zones/${zone.id}/records/`,
+            {
+              headers: {
+                Authorization: `Bearer ${token}`,
+              },
+            }
           );
 
           if (!recordResponse.ok) {
             throw new Error("Could not load DNS records");
           }
 
-          const records: DNSRecord[] = await recordResponse.json();
-          return records.length;
+          const records: RecordListResponse =
+            await recordResponse.json();
+
+          return records.records.length;
         })
       );
 
@@ -69,7 +104,7 @@ export default function Dashboard() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [token, authLoading]);
 
   useEffect(() => {
     loadDashboard();
@@ -208,7 +243,9 @@ export default function Dashboard() {
                   <tbody>
                     {recentZones.map((zone) => (
                       <tr key={zone.id}>
-                        <td className="dashboard-domain">{zone.name}</td>
+                        <td className="dashboard-domain">
+                          {zone.name}
+                        </td>
                         <td>
                           <span className="dashboard-zone-badge">
                             {zone.zone_type}
